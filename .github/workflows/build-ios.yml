@@ -1,0 +1,36 @@
+# Compila ProLens en un Mac de GitHub (gratis en repos públicos) y genera un .ipa sin firmar.
+# Sirve para instalar desde Windows con Sideloadly / AltStore usando tu Apple ID.
+name: Build iOS
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+
+      - name: Generar proyecto Xcode
+        run: xcodegen generate
+
+      - name: Compilar (sin firma)
+        run: |
+          xcodebuild -project ProLens.xcodeproj -scheme ProLens -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Empaquetar .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/ProLens.app Payload/
+          zip -qry ProLens-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ProLens-ipa
+          path: ProLens-unsigned.ipa

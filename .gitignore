@@ -1,0 +1,6 @@
+build/
+Payload/
+*.ipa
+ProLens.xcodeproj/
+ProLens/Info.plist
+.DS_Store
