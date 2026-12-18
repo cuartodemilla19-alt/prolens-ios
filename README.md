@@ -29,6 +29,7 @@ nivel de horizonte y cuadrículas (tercios, áurea, 4×4, cruz central).
 
 ### Modos de captura
 - **Foto / Video** con modo **Auto** sencillo o **Pro** con controles manuales.
+- **Zoom con un dedo**: desliza hacia arriba sobre el visor para acercar y hacia abajo para alejar (también funciona pellizcar).
 - **Larga exposición**: agua sedosa, estelas de luz o quitar gente (mejor con el iPhone apoyado).
 - **Doble cámara**: trasera y frontal a la vez (iPhone XS/XR o posterior).
 - **Estilos de película** en vivo en el visor.

@@ -19,6 +19,7 @@ struct CameraScreen: View {
     @State private var privacyItem: PhotosPickerItem?
     @State private var showGallery = false
     @State private var showScanner = false
+    @State private var zooming = false
 
     private var modes: [CaptureMode] {
         DualCameraService.isSupported ? CaptureMode.allCases : CaptureMode.allCases.filter { $0 != .dual }
@@ -170,10 +171,10 @@ struct CameraScreen: View {
 
     private var singleViewfinder: some View {
         ZStack {
-            CameraPreview(camera: camera) { p in
+            CameraPreview(camera: camera, onTap: { p in
                 focusPoint = p
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if focusPoint == p { focusPoint = nil } }
-            }
+            }, onZooming: { z in withAnimation(.easeOut(duration: 0.2)) { zooming = z } })
             if camera.look != .none {
                 FilteredPreview().allowsHitTesting(false)
             }
@@ -206,6 +207,9 @@ struct CameraScreen: View {
             }
             .padding(8)
 
+            if zooming {
+                ZoomIndicator(zoom: camera.displayZoom).allowsHitTesting(false).transition(.opacity)
+            }
             if camera.countdown > 0 {
                 Text("\(camera.countdown)").font(.system(size: 96, weight: .thin)).foregroundStyle(.white)
             }
@@ -231,8 +235,8 @@ struct CameraScreen: View {
             if settings.proMode {
                 ManualControls(selected: $selectedParam)
             } else {
-                Text(camera.mode == .photo ? "Toca la pantalla para enfocar · pellizca para hacer zoom"
-                                           : "Toca para enfocar · pulsa el botón rojo para grabar")
+                Text(camera.mode == .photo ? "Toca para enfocar · desliza un dedo ↑↓ para hacer zoom"
+                                           : "Toca para enfocar · desliza ↑↓ para zoom · botón rojo para grabar")
                     .font(.caption).foregroundStyle(.white.opacity(0.6))
             }
         case .longExposure:
@@ -520,3 +524,22 @@ final class AnalyzerProxy: ObservableObject {
     }
 }
 
+
+/// Indicador grande del zoom mientras se desliza el dedo.
+struct ZoomIndicator: View {
+    let zoom: CGFloat
+    var body: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "chevron.up").font(.system(size: 14, weight: .bold)).opacity(0.7)
+            Text(Formatters.zoom(zoom))
+                .font(.system(size: 34, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.yellow)
+            Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).opacity(0.7)
+            Text("Arriba acerca · abajo aleja").font(.caption2)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 22).padding(.vertical, 14)
+        .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 18))
+    }
+}
