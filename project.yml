@@ -33,7 +33,7 @@ targets:
         NSCameraUsageDescription: "ProLens necesita la cámara para tomar fotos y videos con control manual."
         NSMicrophoneUsageDescription: "ProLens usa el micrófono para grabar audio en los videos."
         NSPhotoLibraryAddUsageDescription: "ProLens guarda tus fotos, RAW y videos en la Fototeca."
-        NSPhotoLibraryUsageDescription: "ProLens abre fotos de tu Fototeca para editarlas con IA."
+        NSPhotoLibraryUsageDescription: "ProLens muestra tus fotos para verlas, editarlas o eliminarlas."
         NSMotionUsageDescription: "ProLens usa el giroscopio para el nivel de horizonte."
     settings:
       base:

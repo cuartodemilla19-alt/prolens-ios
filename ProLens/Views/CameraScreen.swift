@@ -15,10 +15,10 @@ struct CameraScreen: View {
     @State private var editorImage: EditorInput?
     @State private var pickerItem: PhotosPickerItem?
 
-    // Asistente IA
-    @State private var advice: SceneAdvice?
-    @State private var adviceLoading = false
-    @State private var adviceError: String?
+    @State private var privacyImage: EditorInput?
+    @State private var privacyItem: PhotosPickerItem?
+    @State private var showGallery = false
+    @State private var showScanner = false
 
     private var modes: [CaptureMode] {
         DualCameraService.isSupported ? CaptureMode.allCases : CaptureMode.allCases.filter { $0 != .dual }
@@ -69,8 +69,26 @@ struct CameraScreen: View {
         .sheet(isPresented: $showSettings) {
             SettingsView().environmentObject(camera).environmentObject(settings)
         }
+        .onChange(of: privacyItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
+                    privacyImage = EditorInput(image: img)
+                }
+                privacyItem = nil
+            }
+        }
         .fullScreenCover(item: $editorImage) { input in
-            AIEditorView(original: input.image).environmentObject(settings)
+            PhotoEditorView(original: input.image)
+        }
+        .fullScreenCover(item: $privacyImage) { input in
+            PrivacyEditorView(original: input.image)
+        }
+        .fullScreenCover(isPresented: $showGallery) {
+            GalleryView().environmentObject(camera)
+        }
+        .fullScreenCover(isPresented: $showScanner, onDismiss: { camera.start() }) {
+            ScannerHub()
         }
         .fullScreenCover(isPresented: Binding(get: { !settings.onboarded }, set: { settings.onboarded = !$0 })) {
             OnboardingView().environmentObject(settings)
@@ -132,12 +150,6 @@ struct CameraScreen: View {
                     .background(settings.proMode ? Color.yellow : Color.white.opacity(0.18), in: Capsule())
                     .foregroundStyle(settings.proMode ? .black : .white)
             }
-            if camera.mode != .dual {
-                Button { Task { await askClaude() } } label: {
-                    Image(systemName: adviceLoading ? "hourglass" : "sparkles").foregroundStyle(.purple)
-                }
-                .disabled(adviceLoading)
-            }
             Button { showSettings = true } label: { Image(systemName: "gearshape.fill") }
         }
         .font(.system(size: 18))
@@ -190,14 +202,6 @@ struct CameraScreen: View {
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .background(.black.opacity(0.45), in: Capsule())
                 }
-                if let advice {
-                    AdviceCard(advice: advice, onApply: {
-                        settings.proMode = true
-                        camera.apply(advice: advice)
-                        self.advice = nil
-                    }, onClose: { self.advice = nil })
-                }
-                if let adviceError { Banner(text: adviceError, color: .red) { self.adviceError = nil } }
                 if let msg = camera.message { Banner(text: msg, color: .black) { camera.message = nil } }
             }
             .padding(8)
@@ -266,6 +270,13 @@ struct CameraScreen: View {
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(camera.mode == m ? .yellow : .white.opacity(0.7))
                 }
+                Button("ESCÁNER") {
+                    camera.stop()
+                    showScanner = true
+                }
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(.white.opacity(0.7))
+                .disabled(camera.isRecording || camera.dual.isRecording)
             }
             .padding(.horizontal, 24)
         }
@@ -273,33 +284,43 @@ struct CameraScreen: View {
     }
 
     private var bottomBar: some View {
-        HStack {
-            Button {
-                if let data = camera.lastPhotoData, let img = UIImage(data: data) { editorImage = EditorInput(image: img) }
-            } label: {
-                Group {
-                    if let t = camera.lastThumbnail {
-                        Image(uiImage: t).resizable().scaledToFill()
-                    } else {
-                        Color.white.opacity(0.1)
+        ZStack {
+            ShutterButton(camera: camera, dual: camera.dual)
+            HStack {
+                Button { showGallery = true } label: {
+                    Group {
+                        if let t = camera.lastThumbnail {
+                            Image(uiImage: t).resizable().scaledToFill()
+                        } else {
+                            Image(systemName: "photo.on.rectangle").font(.system(size: 20))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background(Color.white.opacity(0.1))
+                        }
+                    }
+                    .frame(width: 54, height: 54)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+                Spacer()
+                HStack(spacing: 14) {
+                    PhotosPicker(selection: $pickerItem, matching: .images) {
+                        VStack(spacing: 3) {
+                            Image(systemName: "slider.horizontal.3").font(.system(size: 20))
+                            Text("Editar").font(.system(size: 10, weight: .semibold))
+                        }
+                        .frame(width: 46, height: 54)
+                    }
+                    PhotosPicker(selection: $privacyItem, matching: .images) {
+                        VStack(spacing: 3) {
+                            Image(systemName: "lock.shield").font(.system(size: 20))
+                            Text("Privado").font(.system(size: 10, weight: .semibold))
+                        }
+                        .frame(width: 46, height: 54)
                     }
                 }
-                .frame(width: 54, height: 54)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-            }
-            Spacer()
-            ShutterButton(camera: camera, dual: camera.dual)
-            Spacer()
-            PhotosPicker(selection: $pickerItem, matching: .images) {
-                VStack(spacing: 2) {
-                    Image(systemName: "wand.and.stars").font(.system(size: 22))
-                    Text("Editar con IA").font(.system(size: 9, weight: .semibold))
-                }
-                .frame(width: 60, height: 54)
-                .foregroundStyle(.purple)
+                .foregroundStyle(.white)
             }
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 20)
     }
 
     private var permissionView: some View {
@@ -314,25 +335,6 @@ struct CameraScreen: View {
         .foregroundStyle(.white)
     }
 
-    // MARK: Claude: asistente de escena
-
-    private func askClaude() async {
-        guard let client = settings.claude else {
-            adviceError = "Conecta la IA en ⚙️ Ajustes → Inteligencia artificial"
-            return
-        }
-        adviceLoading = true
-        defer { adviceLoading = false }
-        guard let frame = await camera.analyzer.snapshot() else { adviceError = "No hay imagen del visor"; return }
-        let context = CameraContext(
-            iso: camera.iso, isoRange: camera.isoRange, shutter: camera.shutter, shutterRange: camera.shutterRange,
-            temperature: camera.temperature, lens: camera.lensLabel(camera.lens), supportsProRAW: camera.supportsProRAW)
-        do {
-            advice = try await AIFeatures.sceneAdvice(client: client, frame: frame, context: context)
-        } catch {
-            adviceError = error.localizedDescription
-        }
-    }
 }
 
 // MARK: - Piezas
@@ -385,7 +387,7 @@ struct ShutterButton: View {
                         .frame(width: recording ? 30 : 62, height: recording ? 30 : 62)
                 } else if camera.mode == .longExposure {
                     Circle().fill(camera.longProgress == nil ? Color.white : Color.gray).frame(width: 62, height: 62)
-                    Image(systemName: "sparkles").foregroundStyle(.black)
+                    Image(systemName: "hourglass").foregroundStyle(.black)
                 } else {
                     Circle().fill(camera.isCapturing ? .gray : .white).frame(width: 62, height: 62)
                 }
@@ -518,28 +520,3 @@ final class AnalyzerProxy: ObservableObject {
     }
 }
 
-struct AdviceCard: View {
-    let advice: SceneAdvice
-    let onApply: () -> Void
-    let onClose: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label(advice.scene_type, systemImage: "sparkles").font(.subheadline.bold())
-                Spacer()
-                Button(action: onClose) { Image(systemName: "xmark") }
-            }
-            Text(advice.summary).font(.caption)
-            Text("📐 " + advice.composition_tip).font(.caption2).foregroundStyle(.white.opacity(0.85))
-            ForEach(advice.tips, id: \.self) { Text("• " + $0).font(.caption2).foregroundStyle(.white.opacity(0.85)) }
-            Text("Ajustes sugeridos: velocidad \(ShutterScale.label(advice.shutter_seconds)), sensibilidad \(Int(advice.iso)), brillo \(String(format: "%+.1f", advice.exposure_bias))")
-                .font(.system(size: 10)).foregroundStyle(.yellow)
-            Button("Usar estos ajustes", action: onApply)
-                .buttonStyle(.borderedProminent).tint(.purple).controlSize(.small)
-        }
-        .padding(12)
-        .foregroundStyle(.white)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
-    }
-}

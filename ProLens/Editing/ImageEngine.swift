@@ -3,8 +3,8 @@ import CoreImage.CIFilterBuiltins
 import UIKit
 import Vision
 
-/// Motor de edición en el dispositivo: Core Image (ajustes), Vision (segmentar sujetos)
-/// e Inpainter (rellenar zonas borradas). Claude decide QUÉ hacer; esto lo ejecuta.
+/// Motor de edición en el dispositivo: Core Image (ajustes), Vision (detectar sujetos)
+/// e Inpainter (rellenar zonas borradas). Todo se procesa en el iPhone, sin internet.
 enum ImageEngine {
     static let context = CIContext(options: [.cacheIntermediates: false])
 
@@ -15,6 +15,7 @@ enum ImageEngine {
         let size = CGSize(width: (px.width * s).rounded(), height: (px.height * s).rounded())
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
+        format.preferredRange = .standard   // 8 bits por canal: la mitad de memoria
         return UIGraphicsImageRenderer(size: size, format: format).image { _ in
             image.draw(in: CGRect(origin: .zero, size: size))
         }
@@ -23,60 +24,6 @@ enum ImageEngine {
     static func render(_ ci: CIImage, extent: CGRect) -> UIImage? {
         guard let cg = context.createCGImage(ci, from: extent) else { return nil }
         return UIImage(cgImage: cg)
-    }
-
-    // MARK: Ajustes de color/tono
-
-    static func apply(_ a: EditAdjustments, to image: UIImage) -> UIImage {
-        guard let cg = image.cgImage else { return image }
-        let input = CIImage(cgImage: cg)
-        var img = input
-
-        if a.exposure != 0 {
-            let f = CIFilter.exposureAdjust(); f.inputImage = img; f.ev = Float(a.exposure); img = f.outputImage ?? img
-        }
-        if a.highlights != 0 || a.shadows != 0 {
-            let f = CIFilter.highlightShadowAdjust(); f.inputImage = img
-            f.highlightAmount = Float(1 + a.highlights)     // 1 = sin cambio, menor = recupera
-            f.shadowAmount = Float(a.shadows)
-            img = f.outputImage ?? img
-        }
-        if a.temperature != 0 || a.tint != 0 {
-            let f = CIFilter.temperatureAndTint(); f.inputImage = img
-            // Subir el neutral de origen "calienta" la imagen; el tinte desplaza verde ↔ magenta.
-            f.neutral = CIVector(x: 6500 + a.temperature * 25, y: a.tint)
-            f.targetNeutral = CIVector(x: 6500, y: 0)
-            img = f.outputImage ?? img
-        }
-        if a.contrast != 1 || a.saturation != 1 {
-            let f = CIFilter.colorControls(); f.inputImage = img
-            f.contrast = Float(a.contrast); f.saturation = Float(a.saturation); f.brightness = 0
-            img = f.outputImage ?? img
-        }
-        if a.vibrance != 0 {
-            let f = CIFilter.vibrance(); f.inputImage = img; f.amount = Float(a.vibrance); img = f.outputImage ?? img
-        }
-        if a.sharpness > 0 {
-            let f = CIFilter.sharpenLuminance(); f.inputImage = img; f.sharpness = Float(a.sharpness); f.radius = 1.5
-            img = f.outputImage ?? img
-        }
-        if a.vignette > 0 {
-            let f = CIFilter.vignette(); f.inputImage = img; f.intensity = Float(a.vignette)
-            f.radius = 1.4
-            img = f.outputImage ?? img
-        }
-        if a.grain > 0 {
-            let noise = CIFilter.randomGenerator().outputImage!
-                .applyingFilter("CIColorMatrix", parameters: [
-                    "inputRVector": CIVector(x: 0, y: 1, z: 0, w: 0),
-                    "inputGVector": CIVector(x: 0, y: 1, z: 0, w: 0),
-                    "inputBVector": CIVector(x: 0, y: 1, z: 0, w: 0),
-                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: CGFloat(a.grain) * 0.12),
-                    "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: 0)])
-                .cropped(to: input.extent)
-            img = noise.composited(over: img)
-        }
-        return render(img.cropped(to: input.extent), extent: input.extent) ?? image
     }
 
     // MARK: Segmentación con Vision

@@ -12,7 +12,7 @@ struct Histogram {
 }
 
 /// Analiza los fotogramas del visor ~10 veces por segundo:
-/// histograma RGB/luma, focus peaking, cebra de altas luces y capturas para Claude.
+/// histograma RGB/luma, focus peaking y cebra de altas luces.
 final class FrameAnalyzer: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let queue = DispatchQueue(label: "prolens.analyzer", qos: .userInitiated)
     let longExposure = LongExposureEngine()
@@ -32,7 +32,7 @@ final class FrameAnalyzer: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         if !peaking && !zebra { DispatchQueue.main.async { self.overlay = nil } }
     }
 
-    /// Devuelve el siguiente fotograma del visor (máx. 1568 px) para enviarlo a Claude.
+    /// Devuelve el siguiente fotograma del visor (máx. 1568 px).
     func snapshot() async -> UIImage? {
         await withCheckedContinuation { cont in
             lock.lock()

@@ -1,7 +1,7 @@
-# ProLens — cámara profesional para iPhone con IA de Claude
+# ProLens — cámara profesional para iPhone
 
 App nativa (SwiftUI + AVFoundation, iOS 17+) inspirada en las mejores apps pro de fotografía
-(controles tipo Halide / ProCamera / Blackmagic Camera) y un editor con IA conectado a Claude.
+(controles tipo Halide / ProCamera / Blackmagic Camera), escáner, editor completo y protección de documentos. Todo funciona sin internet ni cuentas.
 
 ## Funciones
 
@@ -27,21 +27,17 @@ App nativa (SwiftUI + AVFoundation, iOS 17+) inspirada en las mejores apps pro d
 Histograma RGB + luminancia con aviso de recorte, focus peaking, cebra de altas luces,
 nivel de horizonte y cuadrículas (tercios, áurea, 4×4, cruz central).
 
-### IA con Claude
-| Función | Qué hace Claude | Qué se hace en el iPhone |
-|---|---|---|
-| ✨ **Asistente de escena** (botón morado en la cámara) | Mira el visor y recomienda ISO, obturador, EV, Kelvin, formato y composición | Botón «Aplicar» que pone esos valores en el sensor |
-| 🪄 **Edición en lenguaje natural** («quita el bote y haz el cielo más dramático») | Interpreta la orden y devuelve un plan: ajustes, fondo y cajas de objetos a borrar | Core Image + Vision + relleno |
-| 🧽 **Borrar objetos** | Localiza lo que describes («los cables») | Pincel, tocar sujeto (Vision) y relleno automático |
-| 🖼️ **Cambiar fondo** | Elige colores que evoquen lo que describes («atardecer en la playa») | Recorte del sujeto con Vision; fondo transparente, desenfocado, color, degradado u otra foto |
-| ⭐ **Crítica fotográfica** | Puntúa la foto, fortalezas, mejoras y una edición sugerida aplicable con un toque | — |
+### Modos de captura
+- **Foto / Video** con modo **Auto** sencillo o **Pro** con controles manuales.
+- **Larga exposición**: agua sedosa, estelas de luz o quitar gente (mejor con el iPhone apoyado).
+- **Doble cámara**: trasera y frontal a la vez (iPhone XS/XR o posterior).
+- **Estilos de película** en vivo en el visor.
+- **Escáner**: documentos (bordes automáticos, varias páginas, filtros, PDF) y objetos (recorte sobre fondo limpio con sombra).
 
-> **Importante:** Claude *entiende* imágenes pero **no genera píxeles**. Por eso la app reparte el trabajo:
-> Claude decide *qué* hacer (y *dónde*), y el iPhone lo ejecuta con Vision/Core Image.
-> El relleno al borrar objetos es local (algoritmo multiescala): queda muy bien en fondos
-> uniformes (cielo, pared, arena, agua) y con objetos pequeños/medianos; en objetos grandes sobre
-> texturas complejas puede verse suavizado. `AI/Inpainter.swift` es el punto para conectar un modelo
-> generativo (p. ej. LaMa en Core ML) si quieres más calidad.
+### Galería y editor
+- Toca la miniatura para ver tus fotos: **compartir, editar, proteger o eliminar** (iOS pide confirmación y la foto queda 30 días en «Eliminado recientemente»).
+- **Editor**: luz, contraste, luces, sombras, saturación, calidez, claridad, nitidez, viñeta, grano; filtros con intensidad; recorte con proporciones, giro, volteo y enderezado; borrar objetos (pincel o tocar); retrato con desenfoque ajustable; cambiar o quitar fondo; antes/después; deshacer.
+- **Datos confidenciales** (botón *Privado*): detecta en el iPhone textos, números, caras y códigos de identificaciones o pasaportes; tápalos, pixélalos o difumínalos, añade marca de agua y exporta una copia sin ubicación ni datos de cámara.
 
 ## Instalar en tu iPhone
 
@@ -66,22 +62,13 @@ Con Apple ID gratuito la app caduca a los 7 días (se reinstala con ▶︎). Con
 ### Opción C — Servicio en la nube
 Codemagic, Bitrise o Xcode Cloud pueden compilar y firmar con tu cuenta de desarrollador y enviar a TestFlight.
 
-## Configurar Claude
-1. Crea una clave en **console.anthropic.com → API Keys** (es una cuenta de la Consola, distinta de claude.ai; el uso se factura ahí)
-2. En la app: ⚙️ → *IA · Claude* → pega la clave → *Guardar clave*
-3. Elige modelo: **Opus 5.5** (por defecto, mejor calidad), Sonnet 5.5 o Haiku 5.5 (más barato)
-
-La clave se guarda cifrada en el Llavero del iPhone y solo viaja a `api.anthropic.com`.
-Cada análisis envía una imagen reducida (≈2–4 k tokens). Si vas a distribuir la app a otras
-personas, **no** pongas tu clave dentro de la app: usa un pequeño servidor proxy propio que la guarde.
-
 ## Estructura
 ```
 project.yml                 Proyecto (XcodeGen)
 ProLens/App                 Entrada, preferencias, Llavero
 ProLens/Camera              AVFoundation: CameraService, captura/guardado, análisis del visor
-ProLens/Views               Cámara, diales manuales, overlays, ajustes, editor IA
-ProLens/AI                  Cliente de Claude, funciones IA, Vision/Core Image, relleno
+ProLens/Views               Cámara, galería, editor, escáner, datos confidenciales
+ProLens/Editing             Ajustes, recorte, escáner, ocultar datos, Vision/Core Image, relleno
 .github/workflows           Compilación en la nube (.ipa sin firmar)
 ```
 

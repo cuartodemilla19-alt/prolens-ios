@@ -9,28 +9,6 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    NavigationLink {
-                        ConnectClaudeView()
-                            .background(LinearGradient(colors: [Color(red: 0.3, green: 0.16, blue: 0.55), .black],
-                                                       startPoint: .top, endPoint: .bottom).ignoresSafeArea())
-                            .foregroundStyle(.white)
-                    } label: {
-                        HStack {
-                            Label("Inteligencia artificial", systemImage: "sparkles")
-                            Spacer()
-                            Text(settings.apiKey.isEmpty ? "Sin conectar" : "Conectada")
-                                .foregroundStyle(settings.apiKey.isEmpty ? .orange : .green)
-                        }
-                    }
-                    Picker("Calidad de la IA", selection: $settings.claudeModel) {
-                        ForEach(AppSettings.models, id: \.id) { Text($0.name).tag($0.id) }
-                    }
-                    if !settings.apiKey.isEmpty {
-                        Button("Desconectar la IA", role: .destructive) { settings.apiKey = "" }
-                    }
-                } header: { Text("IA") }
-
-                Section {
                     Toggle("Modo Pro (controles manuales)", isOn: $settings.proMode)
                     Picker("Guías en pantalla", selection: $settings.grid) {
                         ForEach(GridStyle.allCases) { Text($0.rawValue).tag($0) }

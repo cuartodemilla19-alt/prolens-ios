@@ -1,6 +1,7 @@
 import Foundation
+import Security
 
-/// Preferencias de la app (persisten en UserDefaults; la API key va en el Llavero).
+/// Preferencias de la app (persisten en UserDefaults).
 final class AppSettings: ObservableObject {
     private let d = UserDefaults.standard
 
@@ -9,15 +10,8 @@ final class AppSettings: ObservableObject {
     @Published var focusPeaking: Bool { didSet { d.set(focusPeaking, forKey: "peaking") } }
     @Published var zebra: Bool { didSet { d.set(zebra, forKey: "zebra") } }
     @Published var showLevel: Bool { didSet { d.set(showLevel, forKey: "level") } }
-    @Published var claudeModel: String { didSet { d.set(claudeModel, forKey: "claudeModel") } }
     @Published var proMode: Bool { didSet { d.set(proMode, forKey: "proMode") } }
     @Published var onboarded: Bool { didSet { d.set(onboarded, forKey: "onboarded") } }
-
-    static let models: [(id: String, name: String)] = [
-        ("claude-opus-5-5", "Máxima calidad (Opus)"),
-        ("claude-sonnet-5-5", "Equilibrado (Sonnet)"),
-        ("claude-haiku-5-5", "Rápido y económico (Haiku)")
-    ]
 
     init() {
         grid = GridStyle(rawValue: d.string(forKey: "grid") ?? "") ?? .thirds
@@ -25,22 +19,12 @@ final class AppSettings: ObservableObject {
         focusPeaking = d.object(forKey: "peaking") as? Bool ?? false
         zebra = d.object(forKey: "zebra") as? Bool ?? false
         showLevel = d.object(forKey: "level") as? Bool ?? true
-        claudeModel = d.string(forKey: "claudeModel") ?? "claude-opus-5-5"
         proMode = d.bool(forKey: "proMode")
         onboarded = d.bool(forKey: "onboarded")
-    }
-
-    var apiKey: String {
-        get { Keychain.read("anthropic_api_key") ?? "" }
-        set {
-            objectWillChange.send()
-            if newValue.isEmpty { Keychain.delete("anthropic_api_key") }
-            else { Keychain.save(newValue, for: "anthropic_api_key") }
-        }
-    }
-
-    var claude: ClaudeClient? {
-        let key = apiKey
-        return key.isEmpty ? nil : ClaudeClient(apiKey: key, model: claudeModel)
+        // Versiones anteriores guardaban una clave de Anthropic en el Llavero: se borra.
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                                    kSecAttrService as String: "com.prolens.camera"]
+        SecItemDelete(query as CFDictionary)
+        d.removeObject(forKey: "claudeModel")
     }
 }

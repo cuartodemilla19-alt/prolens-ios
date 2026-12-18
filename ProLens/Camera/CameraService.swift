@@ -738,16 +738,6 @@ final class CameraService: NSObject, ObservableObject {
         }
     }
 
-    // MARK: Asistente IA
-
-    /// Aplica una recomendación de Claude a los controles reales.
-    func apply(advice: SceneAdvice) {
-        setManualExposure(iso: Float(advice.iso), shutter: advice.shutter_seconds)
-        setBias(Float(advice.exposure_bias))
-        setWhiteBalance(temperature: Float(advice.white_balance_kelvin), tint: 0)
-        if let f = CaptureFormat(rawValue: advice.recommended_format),
-           f != .proRAW || supportsProRAW { format = f }
-    }
 }
 
 // MARK: - Grabación
