@@ -8,19 +8,26 @@ struct ManualControls: View {
     var body: some View {
         VStack(spacing: 10) {
             if let p = selected {
-                dial(for: p)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                VStack(spacing: 2) {
+                    Text(p.help).font(.caption2).foregroundStyle(.white.opacity(0.75))
+                    dial(for: p)
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             HStack(spacing: 4) {
                 ForEach(ManualParameter.allCases) { p in
                     Button {
                         withAnimation(.snappy(duration: 0.2)) { selected = selected == p ? nil : p }
                     } label: {
-                        VStack(spacing: 2) {
-                            Text(p.rawValue).font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(isAuto(p) ? .white.opacity(0.6) : .yellow)
-                            Text(value(p)).font(.system(size: 12, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(selected == p ? .yellow : .white)
+                        VStack(spacing: 3) {
+                            Image(systemName: p.icon).font(.system(size: 14))
+                                .foregroundStyle(isAuto(p) ? .white : .yellow)
+                            Text(p.rawValue).font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.8))
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                            Text(isAuto(p) && p != .zoom ? "Auto" : value(p))
+                                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                .foregroundStyle(selected == p || !isAuto(p) ? .yellow : .white.opacity(0.6))
                                 .lineLimit(1).minimumScaleFactor(0.7)
                         }
                         .frame(maxWidth: .infinity)
@@ -67,27 +74,27 @@ struct ManualControls: View {
         case .iso:
             let r = camera.isoRange
             let span = log(Double(r.upperBound / r.lowerBound))
-            DialRow(title: "ISO", isAuto: camera.autoExposure, autoAction: camera.setAutoExposure,
+            DialRow(title: "SENSIBILIDAD (ISO)", isAuto: camera.autoExposure, autoAction: camera.setAutoExposure,
                     value: log(Double(camera.iso / r.lowerBound)) / span, ticks: 60) { t in
                 camera.setManualExposure(iso: r.lowerBound * Float(exp(t * span)))
             }
         case .shutter:
             let stops = shutterStops
             let idx = stops.enumerated().min { abs($0.element - camera.shutter) < abs($1.element - camera.shutter) }?.offset ?? 0
-            DialRow(title: "OBTURADOR", isAuto: camera.autoExposure, autoAction: camera.setAutoExposure,
+            DialRow(title: "VELOCIDAD", isAuto: camera.autoExposure, autoAction: camera.setAutoExposure,
                     value: Double(idx) / Double(max(stops.count - 1, 1)), ticks: max(stops.count - 1, 1), snaps: true) { t in
                 let i = Int((t * Double(stops.count - 1)).rounded())
                 camera.setManualExposure(shutter: stops[min(max(i, 0), stops.count - 1)])
             }
         case .ev:
             let lo = max(camera.biasRange.lowerBound, -3), hi = min(camera.biasRange.upperBound, 3)
-            DialRow(title: "COMPENSACIÓN EV", isAuto: camera.bias == 0, autoAction: { camera.setBias(0) },
+            DialRow(title: "BRILLO", isAuto: camera.bias == 0, autoAction: { camera.setBias(0) },
                     value: Double((camera.bias - lo) / (hi - lo)), ticks: 18, snaps: true) { t in
                 let raw = lo + Float(t) * (hi - lo)
                 camera.setBias((raw * 3).rounded() / 3)
             }
         case .wb:
-            DialRow(title: "BALANCE DE BLANCOS", isAuto: camera.autoWB, autoAction: camera.setAutoWhiteBalance,
+            DialRow(title: "COLOR DE LA LUZ", isAuto: camera.autoWB, autoAction: camera.setAutoWhiteBalance,
                     value: Double((camera.temperature - 2500) / 7500), ticks: 75) { t in
                 camera.setWhiteBalance(temperature: 2500 + Float(t) * 7500)
             }
@@ -102,7 +109,7 @@ struct ManualControls: View {
             }
             .padding(.bottom, 20)
         case .focus:
-            DialRow(title: "ENFOQUE MANUAL  (cerca ↔ infinito)", isAuto: camera.autoFocus, autoAction: camera.setAutoFocus,
+            DialRow(title: "ENFOQUE", isAuto: camera.autoFocus, autoAction: camera.setAutoFocus,
                     value: Double(camera.lensPosition), ticks: 50) { t in
                 camera.setManualFocus(Float(t))
             }

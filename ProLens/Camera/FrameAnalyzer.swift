@@ -15,6 +15,7 @@ struct Histogram {
 /// histograma RGB/luma, focus peaking, cebra de altas luces y capturas para Claude.
 final class FrameAnalyzer: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let queue = DispatchQueue(label: "prolens.analyzer", qos: .userInitiated)
+    let longExposure = LongExposureEngine()
 
     @Published var histogram = Histogram()
     @Published var overlay: CGImage?
@@ -43,6 +44,11 @@ final class FrameAnalyzer: NSObject, ObservableObject, AVCaptureVideoDataOutputS
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let image = CIImage(cvPixelBuffer: pixelBuffer)
+
+        // Visor con estilo de película en vivo.
+        if PreviewSink.shared.look != .none { PreviewSink.shared.push(image) }
+        // Larga exposición en curso.
+        if longExposure.isRunning { longExposure.add(image) }
 
         lock.lock()
         let snap = pendingSnapshot

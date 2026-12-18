@@ -4,6 +4,8 @@ import SwiftUI
 enum CaptureMode: String, CaseIterable, Identifiable {
     case photo = "FOTO"
     case video = "VIDEO"
+    case longExposure = "LARGA EXP."
+    case dual = "DOBLE"
     var id: String { rawValue }
 }
 
@@ -66,13 +68,36 @@ enum LensKind: String, CaseIterable, Identifiable {
 }
 
 enum ManualParameter: String, CaseIterable, Identifiable {
-    case iso = "ISO"
-    case shutter = "S"
-    case ev = "EV"
-    case wb = "WB"
-    case focus = "MF"
-    case zoom = "ZOOM"
+    case ev = "Brillo"
+    case shutter = "Velocidad"
+    case iso = "Sensibilidad"
+    case wb = "Color"
+    case focus = "Enfoque"
+    case zoom = "Zoom"
     var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .ev: return "sun.max.fill"
+        case .shutter: return "timer"
+        case .iso: return "camera.aperture"
+        case .wb: return "thermometer.sun.fill"
+        case .focus: return "scope"
+        case .zoom: return "plus.magnifyingglass"
+        }
+    }
+
+    /// Explicación sencilla que aparece sobre el dial.
+    var help: String {
+        switch self {
+        case .ev: return "Aclara u oscurece la foto"
+        case .shutter: return "Rápida congela el movimiento · lenta da más luz"
+        case .iso: return "Más alta = más luz, pero más grano"
+        case .wb: return "Izquierda más azul · derecha más cálido"
+        case .focus: return "Izquierda enfoca cerca · derecha enfoca lejos"
+        case .zoom: return "Acerca o aleja la imagen"
+        }
+    }
 }
 
 enum VideoResolution: String, CaseIterable, Identifiable {

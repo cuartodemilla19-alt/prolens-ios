@@ -10,6 +10,7 @@ struct CaptureOutput {
 
 /// Recibe las fotos de una captura (normal, RAW+HEIF o bracketing) y las guarda en Fotos.
 final class PhotoCaptureProcessor: NSObject, AVCapturePhotoCaptureDelegate {
+    private let look: FilmLook
     private let willCapture: () -> Void
     private let completion: (Result<CaptureOutput, Error>) -> Void
     private var processed: [Data] = []
@@ -17,7 +18,8 @@ final class PhotoCaptureProcessor: NSObject, AVCapturePhotoCaptureDelegate {
     private var thumbnail: UIImage?
     private var lastError: Error?
 
-    init(willCapture: @escaping () -> Void, completion: @escaping (Result<CaptureOutput, Error>) -> Void) {
+    init(look: FilmLook, willCapture: @escaping () -> Void, completion: @escaping (Result<CaptureOutput, Error>) -> Void) {
+        self.look = look
         self.willCapture = willCapture
         self.completion = completion
     }
@@ -43,7 +45,8 @@ final class PhotoCaptureProcessor: NSObject, AVCapturePhotoCaptureDelegate {
             completion(.failure(error))
             return
         }
-        let processed = self.processed
+        let look = self.look
+        let processed = self.processed.map { look.apply(toPhotoData: $0) ?? $0 }
         let raw = self.raw
         let thumb = self.thumbnail ?? processed.first.flatMap { UIImage(data: $0) }
         let editable = processed.first ?? raw

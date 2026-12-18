@@ -9,7 +9,7 @@ struct AIEditorView: View {
     let original: UIImage
 
     enum Tool: String, CaseIterable, Identifiable {
-        case magic = "Magia", erase = "Borrar", background = "Fondo", critique = "Crítica"
+        case magic = "Magia", portrait = "Retrato", erase = "Borrar", background = "Fondo", critique = "Opinión"
         var id: String { rawValue }
         var icon: String {
             switch self {
@@ -17,6 +17,7 @@ struct AIEditorView: View {
             case .erase: return "eraser.fill"
             case .background: return "person.crop.rectangle.stack.fill"
             case .critique: return "star.bubble.fill"
+            case .portrait: return "person.crop.rectangle"
             }
         }
     }
@@ -46,6 +47,10 @@ struct AIEditorView: View {
     @State private var bgItem: PhotosPickerItem?
     @State private var transparentResult = false
 
+    @State private var portraitSource: UIImage?
+    @State private var portraitSubjects: ImageEngine.Subjects?
+    @State private var portraitBlur: Double = 0
+
     private let quickPrompts = [
         "Hazla más cinematográfica", "Atardecer cálido", "Blanco y negro dramático",
         "Quita a las personas del fondo", "Fondo de estudio gris", "Recupera cielo y sombras"
@@ -58,11 +63,19 @@ struct AIEditorView: View {
                 toolPanel
                     .padding(12)
                     .background(.ultraThinMaterial)
-                Picker("Herramienta", selection: $tool) {
-                    ForEach(Tool.allCases) { Label($0.rawValue, systemImage: $0.icon).tag($0) }
+                HStack {
+                    ForEach(Tool.allCases) { t in
+                        Button { tool = t } label: {
+                            VStack(spacing: 4) {
+                                Image(systemName: t.icon).font(.system(size: 20))
+                                Text(t.rawValue).font(.system(size: 11, weight: .semibold))
+                            }
+                            .frame(maxWidth: .infinity)
+                            .foregroundStyle(tool == t ? .yellow : .white.opacity(0.7))
+                        }
+                    }
                 }
-                .pickerStyle(.segmented)
-                .padding(10)
+                .padding(.vertical, 10)
             }
             .background(Color.black.ignoresSafeArea())
             .toolbar {
@@ -81,7 +94,7 @@ struct AIEditorView: View {
             base = img
             current = img
         }
-        .onChange(of: tool) { _, _ in clearSelection() }
+        .onChange(of: tool) { _, _ in clearSelection(); portraitSource = nil; portraitBlur = 0 }
         .onChange(of: bgItem) { _, item in
             guard let item else { return }
             Task {
@@ -254,6 +267,19 @@ struct AIEditorView: View {
                     .disabled(prompt.isEmpty || busy != nil)
                 }
             }
+        case .portrait:
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Desenfoca el fondo como una cámara réflex. Mueve la barra y suelta para ver el resultado.")
+                    .font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Image(systemName: "circle")
+                    Slider(value: $portraitBlur, in: 0...40) { editing in
+                        if !editing { Task { await applyPortrait() } }
+                    }
+                    Image(systemName: "circle.dotted")
+                }
+                .disabled(busy != nil)
+            }
         case .critique:
             VStack(alignment: .leading, spacing: 6) {
                 if let c = critique {
@@ -312,7 +338,7 @@ struct AIEditorView: View {
 
     private func client() -> ClaudeClient? {
         if let c = settings.claude { return c }
-        error = "Agrega tu API key de Anthropic en Ajustes → IA · Claude"
+        error = "Conecta la IA en ⚙️ Ajustes → Inteligencia artificial"
         return nil
     }
 
@@ -420,6 +446,28 @@ struct AIEditorView: View {
         } else {
             error = "No se pudo cambiar el fondo"
         }
+    }
+
+    /// Retrato ajustable: siempre parte de la foto original de esta sesión de retrato.
+    private func applyPortrait() async {
+        guard let img = current else { return }
+        let first = portraitSource == nil
+        if first { portraitSource = img }
+        guard let source = portraitSource else { return }
+        busy = "Aplicando desenfoque…"
+        defer { busy = nil }
+        if portraitSubjects == nil || first {
+            portraitSubjects = await Task.detached { try? ImageEngine.subjects(in: source) }.value
+        }
+        guard let s = portraitSubjects else { error = "No encontré un sujeto principal en la foto"; return }
+        let amount = portraitBlur
+        let result: UIImage? = amount < 1 ? source
+            : await Task.detached { ImageEngine.replaceBackground(of: source, with: .blur(amount), subjects: s) }.value
+        guard let result else { error = "No se pudo aplicar el retrato"; return }
+        if first {
+            if let current { history.append(current) }
+        }
+        current = result
     }
 
     private func runCritique() async {

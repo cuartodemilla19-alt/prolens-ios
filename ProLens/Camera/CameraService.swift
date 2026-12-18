@@ -10,6 +10,7 @@ final class CameraService: NSObject, ObservableObject {
     // MARK: Sesión
     let session = AVCaptureSession()
     let analyzer = FrameAnalyzer()
+    let dual = DualCameraService()
     private let sessionQueue = DispatchQueue(label: "prolens.session")
     private let photoOutput = AVCapturePhotoOutput()
     private let movieOutput = AVCaptureMovieFileOutput()
@@ -67,6 +68,17 @@ final class CameraService: NSObject, ObservableObject {
     @Published var isRecording = false
     @Published var recordingSeconds = 0
 
+    // Estilo de película (visor y foto)
+    @Published var look: FilmLook = .none { didSet { PreviewSink.shared.look = look } }
+
+    // Larga exposición
+    @Published var longStyle: LongExposureStyle = .silk
+    @Published var longDuration: Double = 3
+    @Published var longProgress: Double?
+
+    // Doble cámara: foto o video
+    @Published var dualVideo = true
+
     @Published var isCapturing = false
     @Published var flashScreen = false
     @Published var lastThumbnail: UIImage?
@@ -93,7 +105,18 @@ final class CameraService: NSObject, ObservableObject {
     }
 
     func stop() {
+        dual.stop()
         sessionQueue.async { if self.session.isRunning { self.session.stopRunning() } }
+    }
+
+    /// Vuelve todo a automático (al salir del modo Pro).
+    func resetToAuto() {
+        setAutoExposure()
+        setBias(0)
+        setAutoWhiteBalance()
+        setAutoFocus()
+        bracketing = false
+        if format != .heif { format = .heif }
     }
 
     func attach(previewLayer: AVCaptureVideoPreviewLayer) {
@@ -102,6 +125,7 @@ final class CameraService: NSObject, ObservableObject {
     }
 
     private func configureAndRun() {
+        if mode == .dual { dual.start(); return }
         sessionQueue.async {
             if !self.configured { self.configureSession() }
             if !self.session.isRunning { self.session.startRunning() }
@@ -426,7 +450,12 @@ final class CameraService: NSObject, ObservableObject {
     // MARK: Captura de foto
 
     func shutterPressed() {
-        if mode == .video { toggleRecording(); return }
+        switch mode {
+        case .video: toggleRecording(); return
+        case .dual: dualVideo ? dual.toggleRecording() : takeDualPhoto(); return
+        case .longExposure: captureLongExposure(); return
+        case .photo: break
+        }
         guard !isCapturing, countdown == 0 else { return }
         if timer == .off { capturePhoto(); return }
         countdown = timer.rawValue
@@ -451,6 +480,7 @@ final class CameraService: NSObject, ObservableObject {
         let iso = self.iso
         let shutter = self.shutter
         let mirrored = lens == .front
+        let look = self.look
 
         sessionQueue.async {
             if let conn = self.photoOutput.connection(with: .video) {
@@ -465,7 +495,7 @@ final class CameraService: NSObject, ObservableObject {
                 }
                 return
             }
-            let processor = PhotoCaptureProcessor(
+            let processor = PhotoCaptureProcessor(look: look,
                 willCapture: { [weak self] in
                     DispatchQueue.main.async {
                         self?.flashScreen = true
@@ -551,10 +581,78 @@ final class CameraService: NSObject, ObservableObject {
 
     // MARK: Video
 
+    // MARK: Larga exposición
+
+    func captureLongExposure() {
+        guard longProgress == nil else { return }
+        longProgress = 0
+        let style = longStyle, duration = longDuration, look = self.look
+        analyzer.queue.async {
+            self.analyzer.longExposure.start(style: style, duration: duration, progress: { p in
+                DispatchQueue.main.async { self.longProgress = p }
+            }, completion: { image in
+                DispatchQueue.main.async { self.longProgress = 1 }   // "procesando"
+                guard let image else {
+                    DispatchQueue.main.async { self.longProgress = nil; self.message = "No se pudo crear la larga exposición" }
+                    return
+                }
+                let final = Self.styled(image, look: look)
+                self.saveComposite(final, okMessage: "Larga exposición guardada") {
+                    self.longProgress = nil
+                }
+            })
+        }
+    }
+
+    // MARK: Doble cámara
+
+    private func takeDualPhoto() {
+        guard !isCapturing else { return }
+        isCapturing = true
+        flashScreen = true
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { self.flashScreen = false }
+        dual.takePhoto { image in
+            guard let image else {
+                DispatchQueue.main.async { self.isCapturing = false; self.message = "No se pudo tomar la foto" }
+                return
+            }
+            self.saveComposite(image, okMessage: nil) { self.isCapturing = false }
+        }
+    }
+
+    private static func styled(_ image: UIImage, look: FilmLook) -> UIImage {
+        guard look != .none, let cg = image.cgImage else { return image }
+        let out = look.apply(CIImage(cgImage: cg))
+        return ImageEngine.render(out, extent: out.extent) ?? image
+    }
+
+    private func saveComposite(_ image: UIImage, okMessage: String?, done: @escaping () -> Void) {
+        PhotoLibrary.save(image: image, png: false) { ok in
+            DispatchQueue.main.async {
+                done()
+                self.lastThumbnail = image
+                self.lastPhotoData = image.jpegData(compressionQuality: 0.95)
+                self.message = ok ? okMessage : "No se pudo guardar (revisa el permiso de Fotos)"
+            }
+        }
+    }
+
+    // MARK: Modos
+
     func setMode(_ newMode: CaptureMode) {
-        guard newMode != mode, !isRecording else { return }
+        guard newMode != mode, !isRecording, !dual.isRecording, longProgress == nil else { return }
+        let old = mode
         mode = newMode
+        if newMode == .dual {
+            sessionQueue.async {
+                if self.session.isRunning { self.session.stopRunning() }
+                self.dual.start()
+            }
+            return
+        }
         sessionQueue.async {
+            if old == .dual { self.dual.stopAndWait() }
             self.session.beginConfiguration()
             if newMode == .video {
                 if self.session.canAddOutput(self.movieOutput) { self.session.addOutput(self.movieOutput) }
@@ -565,12 +663,13 @@ final class CameraService: NSObject, ObservableObject {
                     self.audioInput = input
                 }
             } else {
-                self.session.removeOutput(self.movieOutput)
+                if self.session.outputs.contains(self.movieOutput) { self.session.removeOutput(self.movieOutput) }
                 if let a = self.audioInput { self.session.removeInput(a); self.audioInput = nil }
-                self.session.sessionPreset = .photo
+                if self.session.sessionPreset != .photo { self.session.sessionPreset = .photo }
             }
             self.session.commitConfiguration()
-            if newMode == .video { self.applyVideoFormat() } else { self.afterDeviceChange() }
+            if !self.session.isRunning { self.session.startRunning() }
+            if newMode == .video { self.applyVideoFormat() } else if old == .video || old == .dual { self.afterDeviceChange() }
         }
     }
 

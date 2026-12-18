@@ -74,6 +74,24 @@ struct ClaudeClient {
 
     private static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
 
+    /// Comprueba que la clave funciona (listar modelos no consume tokens).
+    static func verify(apiKey: String) async -> Result<Void, ClaudeError> {
+        var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/models?limit=1")!)
+        request.timeoutInterval = 20
+        request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
+        request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 200 { return .success(()) }
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let msg = (json?["error"] as? [String: Any])?["message"] as? String
+            return .failure(.api(status == 401 ? "la clave no es válida" : (msg ?? "error \(status)")))
+        } catch {
+            return .failure(.api("sin conexión a internet"))
+        }
+    }
+
     /// Envía una imagen + instrucción y devuelve JSON validado contra `schema` (structured outputs).
     func structured<T: Decodable>(_ type: T.Type,
                                   system: String,

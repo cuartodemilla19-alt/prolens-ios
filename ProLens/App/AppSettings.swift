@@ -10,11 +10,13 @@ final class AppSettings: ObservableObject {
     @Published var zebra: Bool { didSet { d.set(zebra, forKey: "zebra") } }
     @Published var showLevel: Bool { didSet { d.set(showLevel, forKey: "level") } }
     @Published var claudeModel: String { didSet { d.set(claudeModel, forKey: "claudeModel") } }
+    @Published var proMode: Bool { didSet { d.set(proMode, forKey: "proMode") } }
+    @Published var onboarded: Bool { didSet { d.set(onboarded, forKey: "onboarded") } }
 
     static let models: [(id: String, name: String)] = [
-        ("claude-opus-5-5", "Claude Opus 5.5 (mejor calidad)"),
-        ("claude-sonnet-5-5", "Claude Sonnet 5.5 (equilibrado)"),
-        ("claude-haiku-5-5", "Claude Haiku 5.5 (más rápido y barato)")
+        ("claude-opus-5-5", "Máxima calidad (Opus)"),
+        ("claude-sonnet-5-5", "Equilibrado (Sonnet)"),
+        ("claude-haiku-5-5", "Rápido y económico (Haiku)")
     ]
 
     init() {
@@ -24,6 +26,8 @@ final class AppSettings: ObservableObject {
         zebra = d.object(forKey: "zebra") as? Bool ?? false
         showLevel = d.object(forKey: "level") as? Bool ?? true
         claudeModel = d.string(forKey: "claudeModel") ?? "claude-opus-5-5"
+        proMode = d.bool(forKey: "proMode")
+        onboarded = d.bool(forKey: "onboarded")
     }
 
     var apiKey: String {
