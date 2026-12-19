@@ -406,20 +406,28 @@ struct FilterStrip: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
-                ForEach(FilmLook.allCases) { f in
-                    Button { look = f } label: {
-                        VStack(spacing: 4) {
-                            Circle()
-                                .fill(LinearGradient(colors: f.swatch.map { Color($0) }, startPoint: .topLeading, endPoint: .bottomTrailing))
-                                .frame(width: 44, height: 44)
-                                .overlay(Circle().stroke(look == f ? Color.yellow : .clear, lineWidth: 3))
-                            Text(f.rawValue).font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(look == f ? .yellow : .white)
-                        }
-                    }
-                }
+                item(.none)
+                FilterGroupLabel(text: "MEJORAR")
+                ForEach(FilmLook.enhancements) { item($0) }
+                FilterGroupLabel(text: "PELÍCULA")
+                ForEach(FilmLook.films) { item($0) }
             }
             .padding(.horizontal, 16)
+        }
+    }
+
+    private func item(_ f: FilmLook) -> some View {
+        Button { look = f } label: {
+            VStack(spacing: 4) {
+                Circle()
+                    .fill(LinearGradient(colors: f.swatch.map { Color($0) }, startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 44, height: 44)
+                    .overlay(Circle().stroke(look == f ? Color.yellow : .clear, lineWidth: 3))
+                Text(f.rawValue).font(.system(size: 10, weight: .semibold))
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                    .foregroundStyle(look == f ? .yellow : .white)
+            }
+            .frame(width: 58)
         }
     }
 }

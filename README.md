@@ -32,7 +32,7 @@ nivel de horizonte y cuadrículas (tercios, áurea, 4×4, cruz central).
 - **Zoom con un dedo**: desliza hacia arriba sobre el visor para acercar y hacia abajo para alejar (también funciona pellizcar).
 - **Larga exposición**: agua sedosa, estelas de luz o quitar gente (mejor con el iPhone apoyado).
 - **Doble cámara**: trasera y frontal a la vez (iPhone XS/XR o posterior).
-- **Estilos de película** en vivo en el visor.
+- **Filtros en vivo** en el visor y en el editor: de mejora (Vívido, Vívido cálido, Dramático, HDR, Retrato, Paisaje, Comida, Luminoso, Noche) y estilos de película.
 - **Escáner**: documentos (bordes automáticos, varias páginas, filtros, PDF) y objetos (recorte sobre fondo limpio con sombra).
 
 ### Galería y editor

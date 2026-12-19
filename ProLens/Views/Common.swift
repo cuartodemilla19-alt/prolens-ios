@@ -90,3 +90,17 @@ extension PhotoLibrary {
         }
     }
 }
+
+/// Etiqueta vertical que separa grupos de filtros ("MEJORAR", "PELÍCULA").
+struct FilterGroupLabel: View {
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(.system(size: 9, weight: .heavy))
+            .tracking(1)
+            .foregroundStyle(.yellow.opacity(0.8))
+            .fixedSize()
+            .rotationEffect(.degrees(-90))
+            .frame(width: 14, height: 60)
+    }
+}

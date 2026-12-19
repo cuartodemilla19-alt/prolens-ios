@@ -292,27 +292,35 @@ struct PhotoEditorView: View {
         }
     }
 
+    private func lookButton(_ l: FilmLook) -> some View {
+        Button {
+            pushHistory()
+            adj.look = l
+            adj.lookAmount = 1
+        } label: {
+            VStack(spacing: 4) {
+                Image(uiImage: lookThumbs[l] ?? proxy)
+                    .resizable().scaledToFill()
+                    .frame(width: 62, height: 62)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(adj.look == l ? Color.yellow : .clear, lineWidth: 2.5))
+                Text(l.rawValue).font(.system(size: 10, weight: .semibold))
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                    .foregroundStyle(adj.look == l ? .yellow : .white)
+            }
+            .frame(width: 66)
+        }
+    }
+
     private var filtersPanel: some View {
         VStack(spacing: 10) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
-                    ForEach(FilmLook.allCases) { l in
-                        Button {
-                            pushHistory()
-                            adj.look = l
-                            adj.lookAmount = 1
-                        } label: {
-                            VStack(spacing: 4) {
-                                Image(uiImage: lookThumbs[l] ?? proxy)
-                                    .resizable().scaledToFill()
-                                    .frame(width: 62, height: 62)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(adj.look == l ? Color.yellow : .clear, lineWidth: 2.5))
-                                Text(l.rawValue).font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(adj.look == l ? .yellow : .white)
-                            }
-                        }
-                    }
+                    lookButton(.none)
+                    FilterGroupLabel(text: "MEJORAR")
+                    ForEach(FilmLook.enhancements) { lookButton($0) }
+                    FilterGroupLabel(text: "PELÍCULA")
+                    ForEach(FilmLook.films) { lookButton($0) }
                 }
             }
             if adj.look != .none {
